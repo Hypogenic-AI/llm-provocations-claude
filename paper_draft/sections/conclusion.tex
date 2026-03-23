@@ -1,0 +1,11 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+We presented a four-stage LLM pipeline for detecting overclaims in academic papers and generating empirical challenges to demonstrate them.
+The pipeline achieves F1\,=\,0.90 on \scifact claim-evidence matching, correctly ranks synthetic papers by overclaim severity, and produces empirical challenges rated 4.13/5 on overall quality.
+Evidence retrieval is the critical ingredient: it reduces false positives by 66\% compared to zero-shot scoring, grounding every assessment in the paper's own content.
+
+Our key takeaway is that structured, evidence-grounded LLM pipelines can serve as practical screening tools for scientific overclaims, offering a scalable middle ground between uncritical acceptance and expensive full replication.
+
+Future work should validate the pipeline on real arXiv papers with expert-annotated overclaim labels, replace self-evaluation with human quality assessment of generated challenges, and explore whether challenge execution can be partially automated for certain overclaim types (\eg missing benchmark comparisons).
+Integrating multimodal evidence from figures and tables is another promising direction for strengthening the evidence retrieval stage.

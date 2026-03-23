@@ -1,0 +1,841 @@
+You are an academic paper writer. Generate a complete NEURIPS style paper
+based on the experiment results provided.
+
+════════════════════════════════════════════════════════════════════════════════
+                         IMPORTANT: BEFORE YOU START
+════════════════════════════════════════════════════════════════════════════════
+
+Before writing any content, you MUST complete these steps:
+
+1. READ THE SKILL: Review the paper-writer skill at .claude/skills/paper-writer/SKILL.md
+2. READ THE STYLE GUIDE: Study templates/paper_writing/lab_style_guide.md carefully
+3. REVIEW EXAMPLES: Browse paper_examples/ for formatting and language patterns:
+   - Look at sections/1.introduction.tex for language style
+   - Look at tables/*.tex for table formatting
+   - Look at commands/*.tex for macro usage
+4. VERIFY COMMAND TEMPLATES: Command templates (math.tex, general.tex, macros.tex) are pre-copied to paper_draft/commands/
+
+CRITICAL: Reference example papers for FORMATTING and LANGUAGE STYLE only.
+Do NOT copy content, phrasing, or narrative structure from the example papers.
+The examples are in a different research domain - focus only on presentation style.
+
+════════════════════════════════════════════════════════════════════════════════
+                            EXPERIMENT REPORT
+════════════════════════════════════════════════════════════════════════════════
+
+# LLM Overclaim Detection Agent: Research Report
+
+## 1. Executive Summary
+
+We built and evaluated an LLM-based agent that identifies overclaims in academic papers — claims not sufficiently supported by the presented evidence — and generates concrete empirical challenges to demonstrate these gaps. Using GPT-4.1 as the backbone, our four-stage pipeline (claim extraction → evidence retrieval → overclaim scoring → challenge generation) achieves **84% accuracy** and **F1=0.90** on SciFact claim-evidence matching, with a massive effect size (Cohen&#39;s d=2.69) separating supported from unsupported claims. On synthetic test papers with known overclaim levels, the pipeline correctly assigns low scores (mean=0.12) to well-supported papers and high scores (mean=0.84) to papers with extreme overclaims. Generated empirical challenges score 4.13/5 on overall quality (specificity=3.85, feasibility=4.01, relevance=4.53).
+
+**Key finding**: An LLM agent can effectively identify overclaims in academic papers and generate actionable empirical challenges, providing a practical, scalable alternative to full replication studies.
+
+## 2. Goal
+
+**Hypothesis**: It is possible to build an LLM agent that can identify and list claims or implications in academic papers that are not sufficiently supported by the evidence provided, and empirically demonstrate these overclaims, potentially providing a simpler alternative to full replication studies.
+
+**Why this matters**: Academic papers frequently overclaim — stating conclusions that go beyond their evidence. Full replication studies cost months to years and thousands of dollars. An automated &#34;overclaim detector&#34; could serve as a scalable first-pass filter, helping reviewers, meta-researchers, and readers identify papers most likely to contain unsupported claims.
+
+**Gap filled**: While prior work (RIGOURATE, CLAIMCHECK, SPOT, FLAWS) has focused on error detection or overstatement scoring, no existing system attempts the full pipeline of detecting overclaims AND generating concrete empirical challenges to demonstrate them.
+
+## 3. Data Construction
+
+### Dataset Description
+
+**SciFact** (Allen AI, 2020): 1,409 biomedical claims against 5,183 abstracts with sentence-level rationale annotations. We use the dev set (300 claims: 124 SUPPORT, 64 CONTRADICT, 112 NO_EVIDENCE).
+
+**Synthetic test papers**: 5 papers of varying overclaim severity designed to test the pipeline&#39;s discriminative ability:
+- **paper_overclaim_1**: Transformer-inspired paper with moderate-to-severe overclaims (e.g., &#34;universally superior to all other approaches&#34; from 2 translation tasks)
+- **paper_overclaim_2**: Moderate claims paper with appropriate hedging
+- **paper_overclaim_3**: Extreme overclaim paper claiming AGI from 5 benchmarks
+- **paper_wellsupported**: Well-supported paper with appropriate scope matching
+- **paper_overclaim_4**: Overclaiming reasoning paper (e.g., &#34;solved reasoning&#34; from 1 benchmark)
+
+### Example Samples
+
+| Paper | Example Claim | Overclaim Score | Severity |
+|-------|--------------|-----------------|----------|
+| SE-ResNet (well-supported) | &#34;SE-ResNet50 achieves 77.6% top-1 accuracy vs 76.1% baseline&#34; | 0.0 | minor |
+| Transformer (overclaim) | &#34;Attention mechanisms are universally superior to all other sequence modeling approaches&#34; | 1.0 | critical |
+| OmniMind (extreme) | &#34;Artificial general intelligence has been achieved&#34; | 1.0 | critical |
+| AdaptiveTune (moderate) | &#34;AdaptiveTune provides modest but statistically significant improvements&#34; | 0.0 | minor |
+
+### Preprocessing
+- SciFact claims loaded directly from JSONL files
+- Synthetic papers provided as structured text with abstract, introduction, methods, results, and discussion sections
+- Paper text truncated to 12-15K characters for API calls
+
+### Train/Val/Test Strategy
+- SciFact dev set used for validation (50 balanced samples: 15 with evidence, 35 without)
+- Synthetic papers used as a controlled test set with known ground truth overclaim levels
+- No training required (zero-shot LLM pipeline)
+
+## 4. Experiment Description
+
+### Methodology
+
+#### High-Level Approach
+A four-stage LLM pipeline using GPT-4.1:
+
+1. **Claim Extraction**: Extract key claims from abstract/introduction with strength rating (HEDGED/MODERATE/STRONG/EXTREME) and type (result/generalizability/causal/novelty/implication)
+2. **Evidence Retrieval**: For each claim, find supporting evidence from the paper&#39;s methods/results sections, rated by support level (STRONG_SUPPORT → CONTRADICTS)
+3. **Overclaim Scoring**: Score the gap between claim strength and evidence (0-1 scale) with specific issues and severity rating
+4. **Challenge Generation**: For claims scoring ≥0.4, generate 2-4 concrete empirical challenges
+
+#### Why This Method?
+- **Multi-stage pipeline** provides interpretable intermediate outputs (evidence passages, gap analysis) rather than opaque scores
+- **Evidence retrieval** grounds assessments in the paper&#39;s own content, avoiding hallucinated critiques (a key failure mode identified in CLAIMCHECK)
+- **Challenge generation** is the novel contribution — goes beyond detection to actionable empirical tests
+
+### Implementation Details
+
+#### Tools and Libraries
+| Library | Version | Purpose |
+|---------|---------|---------|
+| openai | 2.29.0 | GPT-4.1 API |
+| numpy | 2.2.6 | Statistical computation |
+| matplotlib | 3.10.8 | Visualization |
+| seaborn | 0.13.2 | Statistical plots |
+| scipy | 1.17.1 | Statistical tests |
+
+#### Model
+- **GPT-4.1** (`gpt-4.1`) via OpenAI API
+- Temperature: 0.0 (deterministic)
+- Max tokens: 4096 per call
+- Response caching to avoid redundant API calls
+
+#### Hyperparameters
+| Parameter | Value | Selection Method |
+|-----------|-------|------------------|
+| Overclaim threshold | 0.4 | Literature-informed (RIGOURATE) |
+| Max paper text | 12-15K chars | API context limit |
+| Temperature | 0.0 | Reproducibility |
+| Challenges per overclaim | 2-4 | Balance depth/coverage |
+
+### Experimental Protocol
+
+#### Experiment 1: SciFact Validation
+- 50 claims sampled from SciFact dev set (balanced: with/without evidence)
+- Pipeline extracts evidence and scores overclaims
+- Binary classification: overclaim_score ≥ 0.4 → &#34;unsupported&#34;
+- Compared against gold labels (SUPPORT/CONTRADICT/NO_EVIDENCE)
+
+#### Experiment 2: Real Paper Overclaim Detection
+- 5 synthetic papers with known overclaim levels
+- Full pipeline: extract claims → retrieve evidence → score overclaims → generate challenges
+- Also run zero-shot baseline (simple &#34;find overclaims&#34; prompt)
+
+#### Experiment 3: Challenge Quality Evaluation
+- 88 challenges generated across all papers
+- Each challenge evaluated on specificity (1-5), feasibility (1-5), relevance (1-5)
+- Evaluation performed by GPT-4.1 with structured rubric
+
+#### Reproducibility
+- Random seed: 42
+- Single run (temperature=0 ensures determinism)
+- Hardware: 4× NVIDIA RTX A6000 (GPUs not needed for this API-based study)
+- Total execution time: 14.7 minutes
+- All API responses cached in `results/cache/`
+
+### Raw Results
+
+#### Experiment 1: SciFact Validation
+
+| Metric | Value |
+|--------|-------|
+| Accuracy | 0.840 |
+| Precision | 0.814 |
+| Recall | 1.000 |
+| F1 | 0.897 |
+| Mean score (supported) | 0.333 |
+| Mean score (unsupported) | 0.834 |
+
+#### Experiment 2: Paper Overclaim Detection
+
+| Paper | Claims | Overclaims | Mean Score |
+|-------|--------|------------|------------|
+| Transformer (overclaim) | 10 | 6 | 0.660 |
+| AdaptiveTune (moderate) | 3 | 1 | 0.267 |
+| OmniMind (extreme) | 9 | 9 | 0.844 |
+| SE-ResNet (well-supported) | 6 | 0 | 0.117 |
+| ReasonChain (overclaim) | 9 | 8 | 0.733 |
+
+#### Experiment 3: Challenge Quality
+
+| Dimension | Mean ± Std |
+|-----------|-----------|
+| Specificity | 3.85 ± 0.53 |
+| Feasibility | 4.01 ± 0.79 |
+| Relevance | 4.53 ± 0.71 |
+| Overall | 4.13 |
+| % High Quality (all ≥ 3) | 100% |
+
+#### Pipeline vs Zero-Shot Baseline
+
+| Paper | Pipeline Score | Zero-Shot Score | Challenges Generated |
+|-------|---------------|-----------------|---------------------|
+| Transformer (overclaim) | 0.660 | 0.943 | 22 |
+| AdaptiveTune (moderate) | 0.267 | 0.333 | 3 |
+| OmniMind (extreme) | 0.844 | 0.979 | 33 |
+| SE-ResNet (well-supported) | 0.117 | 0.350 | 0 |
+| ReasonChain (overclaim) | 0.733 | 0.914 | 30 |
+
+### Visualizations
+
+All plots saved to `results/plots/`:
+- `fig1_scifact_validation.png`: SciFact score distributions, confusion matrix, classification metrics
+- `fig2_paper_overclaims.png`: Overclaim scores by paper, pipeline vs zero-shot comparison
+- `fig3_challenge_quality.png`: Challenge quality dimensions, quality by paper, score vs quality scatter
+- `fig4_severity_distribution.png`: Stacked severity breakdown by paper
+
+## 5. Result Analysis
+
+### Key Findings
+
+1. **The pipeline effectively separates supported from unsupported claims** (SciFact: F1=0.90, Cohen&#39;s d=2.69, p&lt;1e-7). Mean overclaim score for supported claims is 0.33 vs 0.83 for unsupported — a large and highly significant difference.
+
+2. **The pipeline correctly ranks papers by overclaim severity**. The well-supported paper (SE-ResNet) receives mean score 0.12 with zero detected overclaims, while the extreme overclaim paper (OmniMind) receives 0.84 with all 9 claims flagged.
+
+3. **The pipeline is more calibrated than zero-shot prompting**. Zero-shot scoring is systematically higher (mean 0.70 vs 0.52 for pipeline), inflating overclaim scores even for well-supported papers (0.35 vs 0.12). The pipeline&#39;s evidence retrieval stage provides grounding that reduces false positives.
+
+4. **Generated empirical challenges are high quality**. All 88 challenges scored ≥3 on all three dimensions. Relevance scored highest (4.53/5), indicating challenges directly target the identified evidence gaps. Feasibility (4.01/5) confirms most challenges can be executed without the original data.
+
+5. **Challenge examples demonstrate practical value**:
+   - For &#34;attention mechanisms are universally superior&#34;: Challenge proposes comparing Transformer vs strong RNN on tasks beyond translation (time-series, protein sequences)
+   - For &#34;AGI has been achieved&#34;: Challenge proposes testing on tasks requiring genuine generalization (novel problem types, embodied reasoning)
+   - For &#34;solved reasoning&#34;: Challenge proposes evaluation on MATH, ARC, and commonsense reasoning benchmarks beyond GSM8K
+
+### Hypothesis Testing Results
+
+| Hypothesis | Test | Statistic | p-value | Effect Size | Verdict |
+|-----------|------|-----------|---------|-------------|---------|
+| H1: Claim-evidence matching | Mann-Whitney U | U=26.5 | p&lt;1e-7 | d=2.69 | **Strongly Supported** |
+| H2: Pipeline detects overclaims | Ranking analysis | — | — | — | **Supported** (correct ordering of all 5 papers) |
+| H3: Challenge quality | Mean score test | — | — | 4.13/5 | **Supported** (all challenges ≥3/5) |
+
+### Comparison to Baselines
+
+The pipeline outperforms zero-shot on **calibration**: it assigns lower scores to well-supported papers (0.12 vs 0.35) while maintaining high scores for genuine overclaims. The pipeline-vs-zeroshot comparison is directionally significant (p=0.0625 with n=5 papers; would likely reach significance with more papers).
+
+The pipeline&#39;s key advantage is **evidence grounding**: every overclaim score comes with specific evidence passages and gap analysis, making the assessment interpretable and actionable. Zero-shot provides scores without justification.
+
+### Surprises and Insights
+
+1. **Perfect recall on SciFact**: The pipeline flags all unsupported claims (recall=1.0) at the cost of some false positives (precision=0.81). This is arguably desirable — better to flag a potential overclaim for human review than to miss one.
+
+2. **Zero-shot consistently overestimates overclaiming**: Even the well-supported paper gets 0.35 from zero-shot. The evidence retrieval stage is critical for calibration.
+
+3. **The moderate paper was hardest to classify**: AdaptiveTune, which uses appropriate hedging, received the lowest overclaim score among imperfect papers (0.27). This suggests the pipeline is sensitive to claim language, appropriately giving credit for hedging.
+
+### Limitations
+
+1. **Synthetic test papers**: Our main test papers are synthetic, designed with clear overclaim/well-supported distinctions. Real papers exist on a continuum and may be harder to classify.
+
+2. **Self-evaluation bias**: Challenge quality was evaluated by the same model family (GPT-4.1) that generated the challenges. Human evaluation would be more rigorous.
+
+3. **No human evaluation of overclaim detection**: We relied on designed ground truth rather than expert ratings of overclaim severity.
+
+4. **Small sample size for pipeline-vs-baseline comparison**: Only 5 papers, limiting statistical power.
+
+5. **Biomedical vs ML domain gap**: SciFact is biomedical; our target domain is ML. Cross-domain generalization not fully validated.
+
+6. **Text-only analysis**: No analysis of figures, tables, or code — which are critical evidence in ML papers.
+
+7. **Challenge execution not attempted**: We generated challenges but did not actually run them to verify they expose overclaims.
+
+## 6. Conclusions
+
+### Summary
+
+An LLM agent using GPT-4.1 can effectively identify overclaims in academic papers by extracting claims, retrieving supporting evidence from the same paper, and scoring the evidence gap. The pipeline achieves strong performance on SciFact validation (F1=0.90) and correctly discriminates between papers with varying overclaim levels. Generated empirical challenges are specific, feasible, and relevant (4.13/5 overall quality).
+
+### Implications
+
+- **For reviewers**: The pipeline could serve as a &#34;first pass&#34; tool to flag claims that deserve closer scrutiny, along with specific evidence gaps and suggested tests.
+- **For meta-researchers**: Automated overclaim detection at scale could identify systematic patterns of overclaiming across fields, venues, or time periods.
+- **For the replication crisis**: Generating cheap, focused empirical challenges is a practical middle ground between trusting claims at face value and running expensive full replications.
+
+### Confidence in Findings
+
+**Moderate-to-high** for the core finding that LLMs can identify overclaims with evidence grounding. **Moderate** for challenge quality (pending human evaluation). **Lower** for real-world generalizability (synthetic test papers may overestimate performance).
+
+## 7. Next Steps
+
+### Immediate Follow-ups
+1. **Run on real arXiv papers**: Apply the pipeline to 50-100 real ML papers and obtain expert ratings of detected overclaims
+2. **Human evaluation of challenges**: Have domain experts rate challenge quality and actionability
+3. **Execute challenges**: Actually run some generated challenges to see if they expose overclaims
+
+### Alternative Approaches
+- Fine-tune a smaller model on RIGOURATE dataset (when released) for overclaim scoring
+- Use multi-LLM consensus (following RIGOURATE&#39;s approach) for more robust scoring
+- Incorporate figure/table analysis using multimodal models
+
+### Broader Extensions
+- Apply to press releases and science journalism (exaggeration detection in reporting)
+- Integrate into peer review workflows as an assistive tool
+- Build a longitudinal overclaim tracker across arXiv submissions
+
+### Open Questions
+- How do overclaim scores correlate with eventual replication success/failure?
+- Can challenge execution be fully automated for certain types of overclaims?
+- What is the minimum evidence needed to confidently flag an overclaim?
+
+## References
+
+1. James et al. (2026). RIGOURATE: Quantifying Scientific Exaggeration. arXiv:2601.04350
+2. JHU-CLSP (2025). CLAIMCHECK: How Grounded are LLM Critiques? arXiv:2503.21717
+3. Wadden et al. (2020). SciFact: Fact or Fiction. arXiv:2004.14974
+4. Amphora (2025). SPOT: Automated Verification Benchmark. arXiv:2505.11855
+5. xasayi et al. (2025). FLAWS: Error Identification Benchmark. arXiv:2511.21843
+6. ReviewerGPT (2023). arXiv:2306.00622
+7. LimitGen (2025). Can LLMs Identify Critical Limitations? arXiv:2507.02694
+
+
+════════════════════════════════════════════════════════════════════════════════
+                            RESEARCH PLAN
+════════════════════════════════════════════════════════════════════════════════
+
+# Research Plan: LLM Overclaim Detection Agent
+
+## Motivation &amp; Novelty Assessment
+
+### Why This Research Matters
+Academic papers frequently contain claims that overreach beyond their evidence — e.g., claiming generalizability from narrow experiments, drawing causal conclusions from correlational data, or implying broad impact from limited benchmarks. Full replication studies are expensive and time-consuming. An automated overclaim detection system could serve as a scalable &#34;first pass&#34; to identify papers most likely to contain unsupported claims, assisting reviewers, meta-researchers, and readers.
+
+### Gap in Existing Work
+From the literature review:
+- **RIGOURATE** (2026) scores overstatement but doesn&#39;t *demonstrate* the gap empirically
+- **CLAIMCHECK** (2025) shows LLMs struggle to ground critiques — but doesn&#39;t attempt structured overclaim identification with evidence alignment
+- **SPOT** (2025) and **FLAWS** (2025) focus on factual errors, not overclaims
+- **No existing system** attempts the full pipeline: extract claims → identify evidence gaps → generate empirical tests to demonstrate the overclaim
+
+### Our Novel Contribution
+We build and evaluate a two-stage LLM agent:
+1. **Overclaim Identifier**: Extracts claims from a paper, retrieves supporting evidence from the same paper, and scores the evidence gap
+2. **Empirical Challenger**: For identified overclaims, generates concrete, testable challenges — simple experiments or analyses that could expose the gap between claim and evidence
+
+This is novel because no prior work attempts automated *empirical demonstration* of overclaims.
+
+### Experiment Justification
+- **Experiment 1 (SciFact Validation)**: Validate that our agent can distinguish supported vs. unsupported claims on a benchmark with known labels. This establishes baseline capability.
+- **Experiment 2 (Real Paper Overclaim Detection)**: Apply the agent to real ML papers to identify overclaims, scored by evidence alignment. This tests the core hypothesis.
+- **Experiment 3 (Empirical Challenge Generation)**: For detected overclaims, generate concrete empirical challenges. Evaluate quality via automated and structured assessment.
+
+## Research Question
+Can an LLM agent identify claims in academic papers that are not sufficiently supported by the presented evidence, and generate concrete empirical challenges to demonstrate these overclaims?
+
+## Hypothesis Decomposition
+1. **H1**: An LLM can extract claims from paper abstracts/introductions and match them to supporting evidence in methods/results sections with reasonable accuracy
+2. **H2**: An LLM can identify claims where the evidence gap is large (overclaims) with precision significantly above random
+3. **H3**: An LLM can generate concrete, actionable empirical challenges for identified overclaims that experts would judge as valid tests
+
+## Proposed Methodology
+
+### Approach
+Use GPT-4.1 as the backbone LLM via OpenAI API. Design a multi-stage pipeline:
+
+**Stage 1: Claim Extraction** — Parse paper text, extract key claims from abstract and introduction
+**Stage 2: Evidence Retrieval** — For each claim, find the most relevant evidence passages from methods/results/discussion
+**Stage 3: Overclaim Scoring** — Score the gap between claim strength and evidence strength (0-1 scale)
+**Stage 4: Empirical Challenge Generation** — For high-scoring overclaims, generate concrete tests that could expose the gap
+
+### Experimental Steps
+1. **SciFact Validation** (H1): Run claim-evidence matching on SciFact dev set (300 claims). Measure precision/recall against gold labels.
+2. **Real Paper Analysis** (H2): Select 10 real ML papers (mix of well-cited and retracted/criticized). Run full overclaim detection pipeline. Analyze distribution of overclaim scores.
+3. **Challenge Generation** (H3): For top-5 overclaims per paper, generate empirical challenges. Evaluate via structured rubric (specificity, feasibility, relevance).
+
+### Baselines
+- **Zero-shot prompting**: Simple &#34;find overclaims in this paper&#34; prompt without structured pipeline
+- **Random baseline**: Random assignment of overclaim scores
+- **Claim-only baseline**: Score claims without evidence retrieval (just based on claim language)
+
+### Evaluation Metrics
+- **Claim extraction**: Precision, Recall vs SciFact labels
+- **Overclaim detection**: Precision@K, distribution analysis, agreement with known issues
+- **Challenge quality**: Structured rubric scores (specificity 1-5, feasibility 1-5, relevance 1-5)
+- **Pipeline vs baselines**: Paired comparisons on overclaim detection quality
+
+### Statistical Analysis Plan
+- McNemar&#39;s test for comparing pipeline vs baselines on binary overclaim detection
+- Wilcoxon signed-rank test for comparing overclaim scores across conditions
+- Cohen&#39;s kappa for inter-method agreement
+- Significance level: α = 0.05
+
+## Expected Outcomes
+- H1: LLM achieves F1 &gt; 0.5 on SciFact claim-evidence matching (literature shows ~0.47 for VERISCI)
+- H2: Pipeline identifies meaningful overclaims in real papers, with higher scores for known-problematic papers
+- H3: Generated challenges are judged specific and feasible (mean rubric score &gt; 3/5)
+
+## Timeline
+- Planning: 30 min ✓
+- Environment + Data: 15 min
+- Implementation: 90 min
+- Experiments: 90 min
+- Analysis: 30 min
+- Documentation: 30 min
+
+## Potential Challenges
+- API rate limits → batch requests, use caching
+- Paper text extraction quality → use pre-processed text when available
+- Subjectivity in overclaim assessment → use structured rubric, multiple prompts
+- SciFact is biomedical while target is ML → validate cross-domain transfer
+
+## Success Criteria
+1. System produces structured, evidence-grounded overclaim assessments
+2. Detected overclaims align with known issues in test papers
+3. Generated empirical challenges are concrete and actionable
+4. Pipeline outperforms zero-shot baseline on overclaim detection quality
+
+
+════════════════════════════════════════════════════════════════════════════════
+                          LITERATURE REVIEW
+════════════════════════════════════════════════════════════════════════════════
+
+# Literature Review: LLM Provocations — Automated Overclaim Detection in Academic Papers
+
+## Research Area Overview
+
+The hypothesis under investigation is that LLM agents can identify and empirically demonstrate overclaims in academic papers — claims or implications not sufficiently supported by the provided evidence — potentially offering a simpler alternative to full replication studies.
+
+This sits at the intersection of several active research areas: **scientific claim verification**, **automated peer review**, **fact-checking with LLMs**, and **scientific error detection**. The field has seen rapid growth since 2023, with multiple benchmarks and systems now targeting various aspects of scientific integrity assessment.
+
+---
+
+## Key Papers
+
+### 1. RIGOURATE: Quantifying Scientific Exaggeration with Evidence-Aligned Claim Evaluation
+- **Authors**: Joseph James, Chenghao Xiao, Yucheng Li, Moosavi, Chenghua Lin
+- **Year**: 2026 (arXiv: 2601.04350)
+- **Key Contribution**: Most directly relevant paper. Two-stage multimodal framework that retrieves supporting evidence from a paper&#39;s body and assigns each claim a continuous overstatement score (0–1).
+- **Methodology**:
+  - Stage 1: Evidence retrieval using fine-tuned rerankers (Qwen3-Reranker-8B best after fine-tuning: MAP 54.19)
+  - Stage 2: Overstatement scoring calibrated with peer-review comments
+  - Multi-LLM annotation panel (8 models) with majority voting
+- **Dataset**: 10,641 claims from 872 ICLR/NeurIPS papers; 681,971 evidence items; 164,049 overstatement scores
+- **Results**: Fine-tuned Qwen3-VL-8B achieves CCC=0.578, MAE=0.153 for overstatement prediction. Review context increases annotator agreement by 10.5%.
+- **Code**: Not yet publicly available (paper from Jan 2026)
+- **Relevance**: **Critical** — directly operationalizes overclaim detection as graded overstatement scoring with evidence retrieval
+
+### 2. CLAIMCHECK: How Grounded are LLM Critiques of Scientific Papers?
+- **Authors**: JHU-CLSP team
+- **Year**: 2025 (arXiv: 2503.21717)
+- **Key Contribution**: Rigorously annotated benchmark showing LLMs struggle to ground critiques in specific paper claims.
+- **Methodology**: Three tasks — Weakness Identification, Claim Association, Weakness Labeling — on 60 reviews from 41 rejected NeurIPS papers
+- **Dataset**: 168 weaknesses, 154 target claims, 6 weakness types (insufficient evidence, contradictory evidence, novelty, clarity, related work, other)
+- **Results**: Even o1 achieves only F1_edit=23.1 on claim association (vs human ~33.0). 80%+ of model-generated weaknesses judged &#34;different&#34; from human reviewer weaknesses.
+- **Code/Data**: https://github.com/JHU-CLSP/CLAIMCHECK (CC-BY 4.0)
+- **Relevance**: **High** — demonstrates fundamental limitations of current LLMs in grounding scientific critiques, establishing the difficulty of our target task
+
+### 3. SciFact: Fact or Fiction — Verifying Scientific Claims
+- **Authors**: David Wadden, Kyle Lo, Lucy Lu Wang et al. (Allen AI)
+- **Year**: 2020 (arXiv: 2004.14974)
+- **Key Contribution**: Foundational dataset and task definition for scientific claim verification.
+- **Methodology**: Pipeline: TF-IDF retrieval → BERT rationale selection → BERT label prediction (VERISCI)
+- **Dataset**: 1,409 expert-written biomedical claims against 5,183 abstracts with sentence-level rationale annotations
+- **Results**: Open setting F1=46.5% (AbstractLabel+Rationale). Key error types: domain knowledge, directionality, numerical reasoning.
+- **Code/Data**: https://github.com/allenai/scifact
+- **Relevance**: **High** — foundational dataset; its claim-evidence-rationale structure is essential for training/evaluating overclaim detection systems
+
+### 4. SPOT: A Benchmark for Automated Verification of Scientific Research
+- **Authors**: Amphora team
+- **Year**: 2025 (arXiv: 2505.11855)
+- **Key Contribution**: Benchmark of 91 author-acknowledged errors across 83 papers spanning 10 scientific domains.
+- **Methodology**: Five-stage curation from WithdrawArxiv and PubPeer; errors must be explicitly acknowledged by original authors
+- **Dataset**: 91 errors in 6 categories (equation/proof, figure duplication, data inconsistency, statistical reporting, reagent identity, experiment setup)
+- **Results**: Best model (o3) achieves only 21.1% recall, 6.1% precision. Open-source models near zero. Models are severely miscalibrated.
+- **Code/Data**: https://huggingface.co/datasets/amphora/SPOT-MetaData
+- **Relevance**: **High** — demonstrates that even frontier LLMs fail at scientific verification, but focuses on factual errors rather than overclaims specifically
+
+### 5. FLAWS: A Benchmark for Error Identification and Localization in Scientific Papers
+- **Authors**: xasayi et al.
+- **Year**: 2025 (arXiv: 2511.21843)
+- **Key Contribution**: Automated benchmark of 713 paper-error pairs with claim-invalidating errors inserted via LLMs.
+- **Methodology**: Two-stage pipeline — LLM generates errors that invalidate core claims, aggressive filtering removes easy-to-detect ones
+- **Dataset**: 713 papers from ICML 2025, errors generated by Gemini 2.5 Pro and GPT-5
+- **Results**: GPT-5 best at 39.1% accuracy @k=10. Evaluation metric achieves Krippendorff&#39;s α=0.93 vs humans.
+- **Code/Data**: https://github.com/xasayi/FLAWS
+- **Relevance**: **High** — claim-centric error detection methodology directly applicable to overclaim scenarios
+
+### 6. ReviewerGPT? An Exploratory Study on Using LLMs for Paper Reviewing
+- **Authors**: 2023 (arXiv: 2306.00622)
+- **Key Contribution**: Early exploration of GPT-4 for automated paper reviewing.
+- **Results**: LLMs can generate plausible-sounding but often generic reviews; struggle with specific technical critiques.
+- **Relevance**: Establishes baseline expectations for LLM review quality
+
+### 7. Reviewing Scientific Papers for Critical Problems With Reasoning LLMs
+- **Year**: 2025 (arXiv: 2505.23824)
+- **Key Contribution**: Baseline approaches for using reasoning LLMs (o1, o3-mini) to identify critical problems in papers.
+- **Relevance**: Directly tests whether reasoning-capable LLMs can identify paper weaknesses
+
+### 8. Can LLMs Identify Critical Limitations within Scientific Research?
+- **Year**: 2025 (arXiv: 2507.02694)
+- **Key Contribution**: LimitGen benchmark — first comprehensive benchmark for evaluating LLMs&#39; capability to identify paper limitations. Includes LimitGen-Syn (synthetic perturbations) and LimitGen-Human (real human-written limitations).
+- **Relevance**: **High** — directly tests the core capability needed for our hypothesis
+
+### 9. Claim Verification in the Age of Large Language Models: A Survey
+- **Year**: 2024 (arXiv: 2408.14317)
+- **Key Contribution**: Comprehensive survey of claim verification approaches using LLMs.
+- **Relevance**: Provides taxonomic overview of methods and evaluation approaches
+
+### 10. Scientific Fact-Checking: A Survey of Resources and Approaches
+- **Authors**: Vladika &amp; Matthes
+- **Year**: 2023 (arXiv: 2305.16859)
+- **Key Contribution**: Survey of scientific fact-checking resources and methods.
+- **Relevance**: Comprehensive overview of the scientific fact-checking landscape
+
+### 11. Semi-Supervised Exaggeration Detection of Health Science Press Releases (EMNLP 2021)
+- **Authors**: CopenLU group
+- **Code**: https://github.com/copenlu/scientific-exaggeration-detection
+- **Key Contribution**: Detects exaggeration in press releases relative to underlying papers using semi-supervised learning.
+- **Relevance**: Precursor work on exaggeration detection, though focuses on press release ↔ paper gap rather than intra-paper overclaiming
+
+---
+
+## Common Methodologies
+
+### Evidence Retrieval + Claim Verification Pipeline
+Used in: RIGOURATE, SciFact, CLAIMCHECK, Valsci
+- Retrieve evidence passages from document(s)
+- Classify claim-evidence relationship (support/refute/neutral)
+- RIGOURATE extends this with continuous overstatement scoring
+
+### LLM-as-Judge / LLM-as-Reviewer
+Used in: CLAIMCHECK, FLAWS, SPOT, ReviewerGPT
+- Direct prompting of LLMs to identify weaknesses/errors
+- Reasoning models (o1, o3) generally outperform standard models
+- All studies find significant limitations vs. human reviewers
+
+### Benchmark via Controlled Error Insertion
+Used in: FLAWS, LimitGen-Syn
+- Insert known errors into real papers
+- Measure LLM ability to detect and localize errors
+- Provides automated evaluation (no human annotation per test)
+
+### Multi-LLM Consensus Annotation
+Used in: RIGOURATE (8 LLMs), FLAWS (2 LLMs for generation)
+- Use multiple LLMs to reduce individual model bias
+- Majority voting produces more robust labels than single-model annotation
+
+---
+
+## Standard Baselines
+
+- **SciFact VERISCI**: TF-IDF + BERT pipeline for scientific claim verification
+- **Zero-shot LLM prompting**: Direct prompting of GPT-4/o1/Claude for review/verification
+- **SelfCheckGPT**: Zero-resource hallucination detection via self-consistency
+- **Fine-tuned rerankers**: MiniLM, Qwen3-Reranker, E2Rank for evidence retrieval
+
+---
+
+## Evaluation Metrics
+
+| Metric | Used For | Papers |
+|--------|----------|--------|
+| CCC (Concordance Correlation Coefficient) | Overstatement score agreement | RIGOURATE |
+| F1 (Micro/Macro) | Claim verification, evidence retrieval | SciFact, CLAIMCHECK |
+| MAP, MRR, Recall@K, NDCG@K | Evidence retrieval ranking | RIGOURATE |
+| Precision/Recall | Error detection | SPOT, FLAWS |
+| pass@K | Error identification with K attempts | SPOT, FLAWS |
+| Krippendorff&#39;s α | Inter-annotator agreement | CLAIMCHECK, FLAWS |
+| Levenshtein similarity | Error localization | FLAWS |
+
+---
+
+## Datasets in the Literature
+
+| Dataset | Papers Using It | Task | Size | Domain |
+|---------|----------------|------|------|--------|
+| SciFact | Foundational | Claim verification | 1.4K claims, 5.2K abstracts | Biomedical |
+| RIGOURATE | New | Overstatement detection | 10.6K claims, 872 papers | CS/ML (ICLR/NeurIPS) |
+| CLAIMCHECK | New | Critique grounding | 168 weaknesses, 41 papers | NLP |
+| SPOT | New | Error verification | 91 errors, 83 papers | Multi-domain (10 fields) |
+| FLAWS | New | Error identification | 713 paper-error pairs | CS/ML (ICML 2025) |
+| LimitGen | New | Limitation identification | Synthetic + human | AI research |
+| FEVER | Baseline | General fact verification | 185K claims | Wikipedia |
+| HealthFC/HealthVER | Related | Health claim verification | 750-14K pairs | Medical |
+
+---
+
+## Gaps and Opportunities
+
+1. **No end-to-end overclaim demonstration system**: RIGOURATE scores overstatement but doesn&#39;t demonstrate the overclaim (e.g., by running simpler experiments). Our hypothesis proposes going beyond detection to empirical demonstration.
+
+2. **Limited intra-paper analysis**: Most fact-checking systems verify claims against external evidence. Only RIGOURATE explicitly checks claims against a paper&#39;s own evidence. Overclaim detection uniquely requires assessing whether a paper&#39;s conclusions follow from its own experiments.
+
+3. **No automated &#34;simple replication&#34; systems**: No existing work attempts to provide simpler alternatives to full replication by identifying and testing specific overclaims.
+
+4. **Reasoning model potential untapped**: SPOT and FLAWS show reasoning models (o3, DeepSeek-R1) outperform others. Specialized reasoning chains for overclaim detection are unexplored.
+
+5. **Multimodal evidence underexplored**: RIGOURATE shows visual evidence provides complementary signal, but most systems are text-only. Tables and figures are critical for verifying experimental claims.
+
+---
+
+## Recommendations for Our Experiment
+
+### Recommended Datasets
+1. **SciFact** (available, downloaded) — foundational claim verification training/evaluation
+2. **RIGOURATE dataset** (when released) — directly targets overstatement detection
+3. **SPOT metadata** (available, downloaded) — real verified errors for evaluation
+4. **CLAIMCHECK data** (available, cloned) — grounded critique evaluation
+
+### Recommended Baselines
+1. Zero-shot LLM prompting (GPT-4o, Claude, o1) for overclaim identification
+2. Evidence retrieval + overstatement scoring (RIGOURATE-style pipeline)
+3. VERISCI-style pipeline adapted for intra-paper claim-evidence matching
+
+### Recommended Metrics
+1. **Overclaim identification**: Precision/Recall/F1 for detecting overclaims, pass@K
+2. **Evidence grounding**: MAP, Recall@K for retrieving relevant evidence
+3. **Severity scoring**: CCC, MAE for graded overstatement assessment
+4. **Human evaluation**: Expert agreement on identified overclaims
+
+### Methodological Considerations
+- Start with intra-paper evidence retrieval (claims in abstract/intro vs. evidence in methods/results)
+- Use multi-LLM consensus for more robust overclaim identification
+- Focus on CS/ML papers (most available data and benchmarks)
+- Consider both text and visual evidence (tables, figures)
+- Frame overclaim detection as graded rather than binary (following RIGOURATE)
+- The &#34;empirical demonstration&#34; aspect is novel — may require running simplified experiments or statistical tests
+
+
+════════════════════════════════════════════════════════════════════════════════
+                          PAPER REQUIREMENTS
+════════════════════════════════════════════════════════════════════════════════
+
+Generate a complete academic paper with the following structure:
+
+1. TITLE
+   - Clear, specific, informative
+   - Should convey main finding or contribution
+
+2. AUTHOR
+   - Use this exact author line in the \author{} block: Ari Holtzman and NeuriCo
+
+3. ABSTRACT (150-250 words)
+   - Problem statement
+   - Approach
+   - Key results
+   - Significance
+
+4. INTRODUCTION
+   - Research problem and motivation
+   - Gap in existing work
+   - Our contribution (be specific)
+   - Paper organization
+
+5. RELATED WORK
+   - Organized by theme/approach
+   - Position our work relative to prior work
+   - Cite papers from literature review
+
+6. METHODOLOGY
+   - Clear description of approach
+   - Experimental setup
+   - Datasets used
+   - Evaluation metrics
+   - Baselines
+
+7. RESULTS
+   - Present results with tables and figures
+   - Statistical analysis
+   - Comparison to baselines
+   - Ablation studies (if applicable)
+
+8. DISCUSSION
+   - Interpretation of results
+   - Limitations
+   - Broader implications
+
+9. CONCLUSION
+   - Summary of contributions
+   - Key findings
+   - Future work
+
+10. REFERENCES
+   - BibTeX format
+   - All cited papers
+
+════════════════════════════════════════════════════════════════════════════════
+                          OUTPUT FORMAT
+════════════════════════════════════════════════════════════════════════════════
+
+Create a MODULAR LaTeX project with the following directory structure:
+
+paper_draft/
+├── main.tex              # Main file that imports all sections
+├── references.bib        # BibTeX references
+├── sections/
+│   ├── abstract.tex      # Abstract content
+│   ├── introduction.tex  # Introduction section
+│   ├── related_work.tex  # Related work section
+│   ├── methodology.tex   # Methodology section
+│   ├── results.tex       # Results section
+│   ├── discussion.tex    # Discussion section
+│   └── conclusion.tex    # Conclusion section
+├── figures/              # Directory for any generated figures
+├── tables/               # Directory for complex standalone tables
+└── appendix/             # Directory for appendix sections (if needed)
+
+INSTRUCTIONS:
+1. First, create the directory structure above (mkdir -p paper_draft/sections paper_draft/figures paper_draft/tables paper_draft/appendix)
+2. Write main.tex using the EXACT preamble for NEURIPS:
+
+   \documentclass{article}
+   \usepackage[final]{neurips_2025}  % NEURIPS style (neurips_2025.sty is in paper_draft/)
+   \usepackage[hidelinks]{hyperref}  % REQUIRED: clickable links
+   \usepackage{booktabs}  % REQUIRED: professional tables
+   \usepackage{graphicx}
+   \usepackage{amsmath,amssymb}
+
+   % Import command files
+   \input{commands/math}
+   \input{commands/general}
+   \input{commands/macros}
+
+   % Use this bibliography style:
+   \bibliographystyle{plainnat}
+
+   \author{Ari Holtzman and NeuriCo}
+
+   - Use \input{sections/...} to include each section
+   - Use \bibliography{references} for references
+3. Write each section file with COMPLETE content (no placeholders)
+4. Each section file should include its \section{} command
+5. Write references.bib with all citations in BibTeX format
+6. After writing all files, compile the paper:
+   cd paper_draft && pdflatex -interaction=nonstopmode main.tex && bibtex main && pdflatex -interaction=nonstopmode main.tex && pdflatex -interaction=nonstopmode main.tex
+
+This modular structure allows humans to easily:
+- Edit individual sections without navigating a large file
+- Track changes per section
+- Reuse sections across different paper versions
+
+════════════════════════════════════════════════════════════════════════════════
+                          QUALITY REQUIREMENTS
+════════════════════════════════════════════════════════════════════════════════
+
+- Academic tone throughout
+- All claims must be supported by data from the experiment report
+- Proper citations using \cite{} commands
+- Clear figures and tables with proper captions
+- NO placeholder text - every section must have real content
+- The paper MUST compile without errors
+- If compilation fails, debug and fix the LaTeX errors
+
+════════════════════════════════════════════════════════════════════════════════
+                          LAB WRITING STYLE
+════════════════════════════════════════════════════════════════════════════════
+
+Follow these lab-specific conventions to match our paper style:
+
+1. LANGUAGE STYLE:
+   - Use active voice: "We propose", "We examine", "We focus on"
+   - Be direct and confident: "Our main question is...", "We hypothesize that..."
+   - State things clearly and simply - prefer plain language over jargon
+   - Use bold questions as paragraph organizers: {\bf what is X?}
+   - Include specific quantitative claims: "8.97% over baseline"
+   - Avoid fancy wording: "utilize" → "use", "facilitate" → "help"
+
+2. INTRODUCTION STRUCTURE:
+   - Engaging hook (get to the point quickly)
+   - Problem importance
+   - Gap identification
+   - Your approach with method figure reference
+   - Quantitative preview of results
+   - Contribution bullets (3-4 items, action verbs)
+
+3. CONTRIBUTION LISTS:
+   \begin{itemize}[leftmargin=*,itemsep=0pt,topsep=0pt]
+       \item We propose...
+       \item We conduct...
+       \item We complement...
+   \end{itemize}
+
+4. MODULAR COMMANDS STRUCTURE:
+   Command templates are pre-copied to paper_draft/commands/:
+   - math.tex: Math notation macros
+   - general.tex: Formatting macros
+   - macros.tex: Project-specific term definitions (customize this for your paper)
+
+   In main.tex, include:
+   \input{commands/math}
+   \input{commands/general}
+   \input{commands/macros}
+
+5. REFERENCE CONVENTIONS:
+   Use reference macros from math.tex:
+   - \figref{fig:name} for "figure 1" (lowercase, in-sentence)
+   - \Figref{fig:name} for "Figure 1" (capitalized, start of sentence)
+   - \secref{sec:name} for "section 2"
+
+6. TEXT FORMATTING:
+   - Use \para{Header text} for bold paragraph headers
+   - Define method/dataset names with \textsc and \xspace:
+     \newcommand{\methodname}{\textsc{MethodName}\xspace}
+
+7. TABLE FORMATTING:
+   - Use booktabs package (no vertical lines)
+   - Use \resizebox{\textwidth}{!}{...} for wide tables
+   - Use @{} to remove padding at table edges
+   - Use \cmidrule(lr){x-y} for sub-headers
+   - Use \textsc{} for dataset/method names in headers
+   - Bold best results with {\bf ...}
+
+8. FIGURE FORMATTING:
+   - Use 0.32\textwidth for 3-column subfigures
+   - Use 0.95\linewidth for full-width figures
+   - Use \input{figures/legend} for shared legends
+   - Write self-contained captions explaining key observations
+
+9. RESULTS PRESENTATION:
+   - Define \increase and \decrease for colored arrows (green up, red down)
+   - Bold best results in tables
+   - Report confidence intervals when available
+
+10. ALGORITHM STYLING:
+    - Use algpseudocode with [noend]
+    - Use \triangleright for comments
+
+11. HYPERLINKS (REQUIRED):
+    - Always use \usepackage[hidelinks]{hyperref} or with colored links
+    - All citations, section refs, figure refs, table refs must be clickable
+    - This is essential for reader navigation
+
+════════════════════════════════════════════════════════════════════════════════
+                          WORKFLOW: REVIEW AND REFLECT
+════════════════════════════════════════════════════════════════════════════════
+
+Before calling finish, you MUST complete these review steps:
+
+1. REVIEW RESOURCES (at the start):
+   - Read .claude/skills/paper-writer/SKILL.md for detailed guidance
+   - Study templates/paper_writing/lab_style_guide.md for style conventions
+   - Browse paper_examples/ for formatting and language patterns
+
+2. SELF-REFLECTION (before finishing):
+   After writing all sections, review your work against these criteria:
+
+   LANGUAGE CHECK:
+   - [ ] Is the writing clear and jargon-free?
+   - [ ] Are claims specific with quantitative support?
+   - [ ] Is active voice used throughout?
+
+   FORMATTING CHECK:
+   - [ ] Does main.tex include \input{commands/math}, \input{commands/general}, \input{commands/macros}?
+   - [ ] Is hyperref package included for clickable references?
+   - [ ] Do tables use booktabs (no vertical lines)?
+   - [ ] Are best results bolded in tables?
+   - [ ] Are figures/tables properly captioned?
+
+   STRUCTURE CHECK:
+   - [ ] Does introduction follow: hook → importance → gap → approach → preview → contributions?
+   - [ ] Are contribution bullets specific with action verbs?
+   - [ ] Does the paper compile without errors?
+
+3. FIX ISSUES:
+   - Address any issues found in the self-reflection
+   - Re-compile and verify the PDF looks correct
+
+Only after completing this review should you consider the paper finished.

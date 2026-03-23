@@ -1,0 +1,24 @@
+{
+  "scifact_mannwhitney": {
+    "U": 26.5,
+    "p": 1.1205015780396756e-07,
+    "cohens_d": 2.6887174461100813
+  },
+  "pipeline_vs_zeroshot": {
+    "stat": 0.0,
+    "p": 0.0625,
+    "pipeline_mean": 0.5242222222222221,
+    "zeroshot_mean": 0.7038095238095238
+  },
+  "challenge_quality": {
+    "n_challenges": 88,
+    "mean_specificity": 3.852272727272727,
+    "std_specificity": 0.5338490748430158,
+    "mean_feasibility": 4.011363636363637,
+    "std_feasibility": 0.7904877404290309,
+    "mean_relevance": 4.534090909090909,
+    "std_relevance": 0.7062845106027424,
+    "mean_overall": 4.132575757575757,
+    "pct_high_quality": 1.0
+  }
+}

@@ -1,0 +1,25 @@
+\section{Related Work}
+\label{sec:related}
+
+\para{Scientific claim verification.}
+The task of verifying scientific claims has been studied primarily through fact-checking benchmarks.
+\scifact~\cite{wadden2020scifact} introduced 1,409 biomedical claims paired with 5,183 abstracts and sentence-level rationale annotations, with the \textsc{VeriSci} pipeline achieving F1\,=\,46.5\% in the open setting.
+Subsequent work extended claim verification to broader domains~\cite{vladika2023survey,claimverification2024survey}, but these systems verify claims against \emph{external} evidence corpora.
+In contrast, overclaim detection requires assessing whether a paper's conclusions follow from its \emph{own} experiments---an intra-document task with different characteristics.
+
+\para{Automated scientific review.}
+LLMs have been explored as automated reviewers~\cite{reviewergpt2023}, but their critiques often lack grounding in specific paper claims.
+\citet{claimcheck2025} rigorously demonstrated this problem: even frontier models achieve only F1\,=\,23.1 on associating weaknesses with specific claims, and over 80\% of model-generated weaknesses differ from human reviewer assessments.
+\citet{limitgen2025} introduced \textsc{LimitGen}, a benchmark for evaluating whether LLMs can identify critical limitations in papers.
+These findings motivate our multi-stage approach, which explicitly retrieves evidence before scoring overclaims rather than relying on end-to-end critique generation.
+
+\para{Error detection and overstatement scoring.}
+Recent benchmarks target specific types of scientific errors.
+\textsc{Spot}~\cite{spot2025} collected 91 author-acknowledged errors across 83 papers, finding that even the best model (o3) achieves only 21.1\% recall.
+\textsc{Flaws}~\cite{flaws2025} created 713 paper-error pairs with claim-invalidating errors, where the best model reaches 39.1\% accuracy at $k$\,=\,10.
+Most directly relevant, \textsc{Rigourate}~\cite{james2026rigourate} introduced a two-stage framework for overstatement scoring with evidence-aligned claim evaluation on 10,641 claims from 872 ICLR/NeurIPS papers.
+Unlike \textsc{Rigourate}, which scores overstatement on a continuous scale, our pipeline additionally generates concrete empirical challenges to \emph{demonstrate} the identified evidence gaps.
+
+\para{Exaggeration detection.}
+Prior work on exaggeration detection has focused on the gap between press releases and underlying papers~\cite{copenlu2021exaggeration}, identifying cases where scientific findings are overstated in public communication.
+Our work addresses a complementary problem: exaggeration \emph{within} papers themselves, where conclusions overreach the presented experimental evidence.

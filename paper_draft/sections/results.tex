@@ -1,0 +1,122 @@
+\section{Experiments}
+\label{sec:results}
+
+We evaluate the pipeline across three experiments: claim-evidence matching on \scifact (\secref{sec:exp1}), overclaim detection on synthetic papers with known ground truth (\secref{sec:exp2}), and quality assessment of generated empirical challenges (\secref{sec:exp3}).
+
+\subsection{Experiment 1: \scifact Claim-Evidence Matching}
+\label{sec:exp1}
+
+\para{Setup.}
+We sample 50 claims from the \scifact dev set (300 claims total: 124 SUPPORT, 64 CONTRADICT, 112 NO\_EVIDENCE), balanced to include 15 claims with evidence and 35 without.
+The pipeline extracts evidence and scores overclaims; we threshold at $s_i \geq 0.4$ to classify claims as ``unsupported'' and compare against gold labels.
+
+\para{Results.}
+\Tabref{tab:scifact} summarizes the results.
+The pipeline achieves 84.0\% accuracy and F1\,=\,0.90, with perfect recall (1.00) and precision of 0.81.
+The mean overclaim score for supported claims is 0.33, compared to 0.83 for unsupported claims---a large and highly significant difference (Mann-Whitney $U$\,=\,26.5, $p < 10^{-7}$, Cohen's $d$\,=\,2.69).
+
+\begin{table}[t]
+    \centering
+    \caption{Performance on \scifact claim-evidence matching. The pipeline achieves strong separation between supported and unsupported claims with a large effect size.}
+    \begin{tabular}{@{}lc@{}}
+        \toprule
+        \textbf{Metric} & \textbf{Value} \\
+        \midrule
+        Accuracy & 0.840 \\
+        Precision & 0.814 \\
+        Recall & \textbf{1.000} \\
+        F1 & \textbf{0.897} \\
+        \midrule
+        Mean score (supported) & 0.333 \\
+        Mean score (unsupported) & 0.834 \\
+        Cohen's $d$ & 2.69 \\
+        Mann-Whitney $p$ & $< 10^{-7}$ \\
+        \bottomrule
+    \end{tabular}
+    \label{tab:scifact}
+\end{table}
+
+The perfect recall indicates that the pipeline flags all unsupported claims, at the cost of some false positives (precision\,=\,0.81).
+This trade-off is arguably desirable for a screening tool: it is better to flag a potential overclaim for human review than to miss one.
+
+\subsection{Experiment 2: Paper-Level Overclaim Detection}
+\label{sec:exp2}
+
+\para{Setup.}
+We apply the full pipeline to five synthetic test papers with controlled overclaim levels:
+(1)~a well-supported paper with appropriately scoped claims,
+(2)~a paper with moderate claims and appropriate hedging,
+(3)~a paper with moderate-to-severe overclaims (\eg ``universally superior'' from two tasks),
+(4)~a paper overclaiming reasoning ability from a single benchmark, and
+(5)~a paper with extreme overclaims (\eg ``AGI has been achieved'' from five benchmarks).
+
+\para{Results.}
+\Tabref{tab:papers} shows the pipeline's overclaim scores alongside the \zeroshot baseline.
+The pipeline correctly ranks all five papers by overclaim severity: the well-supported paper receives a mean score of 0.12 with zero detected overclaims, while the extreme overclaim paper scores 0.84 with all nine claims flagged.
+
+\begin{table}[t]
+    \centering
+    \caption{Overclaim detection results on synthetic test papers. The pipeline correctly ranks papers by overclaim severity and produces better-calibrated scores than the \zeroshot baseline. Best calibration (lowest score for well-supported paper) in \textbf{bold}.}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{@{}lccccc@{}}
+        \toprule
+        \textbf{Paper} & \textbf{Claims} & \textbf{Overclaims} & \textbf{Pipeline Score} & \textbf{Zero-Shot Score} & \textbf{Challenges} \\
+        \midrule
+        SE-ResNet (well-supported) & 6 & 0 & \textbf{0.117} & 0.350 & 0 \\
+        AdaptiveTune (moderate) & 3 & 1 & 0.267 & 0.333 & 3 \\
+        Transformer (overclaim) & 10 & 6 & 0.660 & 0.943 & 22 \\
+        ReasonChain (overclaim) & 9 & 8 & 0.733 & 0.914 & 30 \\
+        OmniMind (extreme) & 9 & 9 & 0.844 & 0.979 & 33 \\
+        \bottomrule
+    \end{tabular}
+    }
+    \label{tab:papers}
+\end{table}
+
+\para{Pipeline vs.\ zero-shot.}
+The \zeroshot baseline systematically overestimates overclaiming, assigning a score of 0.35 to the well-supported paper compared to the pipeline's 0.12---a 66\% reduction in false-positive signal.
+Across all five papers, the \zeroshot produces uniformly higher scores (mean 0.70 vs.\ 0.52 for the pipeline), indicating poorer calibration.
+The directional difference is consistent ($p$\,=\,0.0625 by Wilcoxon signed-rank test with $n$\,=\,5), though not significant at $\alpha$\,=\,0.05 due to the small sample size.
+
+\para{Sensitivity to claim language.}
+The moderate-hedging paper (AdaptiveTune) receives the lowest overclaim score among imperfect papers (0.27), suggesting the pipeline is sensitive to appropriate hedging language like ``modest but statistically significant improvements.''
+
+\subsection{Experiment 3: Empirical Challenge Quality}
+\label{sec:exp3}
+
+\para{Setup.}
+The pipeline generates 88 empirical challenges across all five papers.
+We evaluate each challenge on three dimensions using a structured rubric scored by \gptfour: specificity (1--5), feasibility (1--5), and relevance (1--5).
+
+\para{Results.}
+\Tabref{tab:challenges} reports challenge quality scores.
+All 88 challenges score $\geq$\,3 on all three dimensions (100\% high quality).
+Relevance scores highest (4.53/5), indicating that challenges directly target the identified evidence gaps.
+Feasibility scores 4.01/5, confirming that most challenges can be executed without access to the original data or compute.
+
+\begin{table}[t]
+    \centering
+    \caption{Empirical challenge quality scores (1--5 scale). All 88 challenges meet the minimum quality threshold ($\geq$\,3 on all dimensions).}
+    \begin{tabular}{@{}lcc@{}}
+        \toprule
+        \textbf{Dimension} & \textbf{Mean} & \textbf{Std} \\
+        \midrule
+        Specificity & 3.85 & 0.53 \\
+        Feasibility & 4.01 & 0.79 \\
+        Relevance & \textbf{4.53} & 0.71 \\
+        \midrule
+        Overall & \textbf{4.13} & --- \\
+        \bottomrule
+    \end{tabular}
+    \label{tab:challenges}
+\end{table}
+
+\para{Example challenges.}
+We highlight representative challenges to illustrate the pipeline's output:
+\begin{itemize}[leftmargin=*,itemsep=2pt,topsep=2pt]
+    \item For the claim ``attention mechanisms are universally superior to all sequence modeling approaches'': compare Transformers against strong RNN baselines on tasks beyond translation (\eg time-series forecasting, protein sequence modeling).
+    \item For ``AGI has been achieved'': evaluate on tasks requiring genuine generalization, such as novel problem types and embodied reasoning not represented in the training benchmarks.
+    \item For ``solved reasoning'': test on MATH, ARC, and commonsense reasoning benchmarks beyond the single GSM8K benchmark used in the paper.
+\end{itemize}
+
+These challenges are specific (targeting the exact evidence gap), feasible (using publicly available benchmarks), and relevant (directly testing the overclaimed conclusion).

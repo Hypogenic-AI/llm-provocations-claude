@@ -1,0 +1,27 @@
+{
+  "success": true,
+  "stages": {
+    "resource_finder": {
+      "success": true,
+      "completion_marker": "/workspaces/llm-provocations-claude/.resource_finder_complete",
+      "outputs": {
+        "literature_review": "/workspaces/llm-provocations-claude/literature_review.md",
+        "resources_catalog": "/workspaces/llm-provocations-claude/resources.md",
+        "papers_dir": "/workspaces/llm-provocations-claude/papers",
+        "datasets_dir": "/workspaces/llm-provocations-claude/datasets",
+        "code_dir": "/workspaces/llm-provocations-claude/code"
+      },
+      "log_file": "/workspaces/llm-provocations-claude/logs/resource_finder_claude.log",
+      "transcript_file": "/workspaces/llm-provocations-claude/logs/resource_finder_claude_transcript.jsonl",
+      "elapsed_time": 1220.3181116580963
+    },
+    "experiment_runner": {
+      "success": true,
+      "return_code": 0,
+      "elapsed_time": 1459.9835908412933,
+      "log_file": "/workspaces/llm-provocations-claude/logs/execution_claude.log",
+      "transcript_file": "/workspaces/llm-provocations-claude/logs/execution_claude_transcript.jsonl"
+    }
+  },
+  "work_dir": "/workspaces/llm-provocations-claude"
+}

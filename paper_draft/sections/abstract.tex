@@ -1,0 +1,18 @@
+Academic papers frequently contain claims that exceed their supporting evidence---overclaims---yet
+identifying these gaps typically requires expensive, time-consuming replication studies.
+We present a four-stage LLM pipeline that extracts claims from a paper, retrieves
+supporting evidence from the paper's own methods and results sections, scores the
+claim--evidence gap on a continuous scale, and generates concrete empirical challenges
+to demonstrate identified overclaims.
+Using \gptfour as the backbone, our pipeline achieves 84\% accuracy and F1\,=\,0.90
+on the \scifact claim-evidence matching benchmark, with a large effect size
+(Cohen's $d$\,=\,2.69) separating supported from unsupported claims.
+On a controlled set of synthetic test papers with known overclaim levels, the pipeline
+correctly assigns low scores (mean\,=\,0.12) to well-supported papers and high scores
+(mean\,=\,0.84) to papers with extreme overclaims, outperforming a zero-shot baseline
+that systematically overestimates overclaiming.
+Generated empirical challenges score 4.13/5 on overall quality across specificity,
+feasibility, and relevance dimensions.
+Our results demonstrate that LLM agents can serve as scalable first-pass filters for
+overclaim detection, providing reviewers with evidence-grounded assessments and
+actionable empirical tests as a practical alternative to full replication studies.

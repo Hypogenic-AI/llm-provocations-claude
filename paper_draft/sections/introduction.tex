@@ -1,0 +1,25 @@
+\section{Introduction}
+\label{sec:intro}
+
+A paper claims its method ``universally outperforms all other approaches,'' yet its experiments cover only two translation tasks. Another declares that ``artificial general intelligence has been achieved'' on the basis of five benchmarks. Such \overclaims---conclusions that go beyond the presented evidence---are pervasive in academic publishing, and they erode trust in scientific findings. Full replication studies can expose these gaps, but they cost months to years and thousands of dollars per paper~\cite{open2015estimating}. A scalable, automated alternative would be valuable.
+
+{\bf Why is overclaim detection hard?}
+Prior work has approached related problems from several angles.
+Fact-checking systems like \scifact~\cite{wadden2020scifact} verify claims against external evidence, but overclaims require checking claims against a paper's \emph{own} evidence---an intra-document task.
+Automated review systems~\cite{reviewergpt2023} can flag weaknesses, but \citet{claimcheck2025} show that LLM-generated critiques are poorly grounded in specific paper claims (F1\,=\,23.1 for claim association).
+Overstatement scoring systems like \textsc{Rigourate}~\cite{james2026rigourate} quantify exaggeration but do not generate actionable tests to demonstrate the evidence gap.
+No existing system completes the full loop: detecting overclaims \emph{and} generating concrete empirical challenges to expose them.
+
+{\bf What do we propose?}
+We build a four-stage LLM pipeline (\figref{fig:pipeline}) that addresses this gap.
+Given a paper, the pipeline (1) extracts key claims with strength ratings, (2) retrieves supporting evidence from the paper's methods and results sections, (3) scores the claim--evidence gap on a continuous 0--1 scale, and (4) generates 2--4 concrete empirical challenges for each identified overclaim.
+The evidence retrieval stage is critical: it grounds every assessment in the paper's own content, reducing the false positives that plague zero-shot approaches.
+
+We validate the pipeline on \scifact claim-evidence matching (F1\,=\,0.90, Cohen's $d$\,=\,2.69) and on synthetic test papers with controlled overclaim levels, where it correctly separates well-supported papers (mean score 0.12) from papers with extreme overclaims (mean score 0.84). Generated empirical challenges score 4.13/5 on overall quality. Compared to a zero-shot baseline, the pipeline produces better-calibrated scores, assigning 0.12 vs.\ 0.35 to well-supported papers while maintaining high scores for genuine overclaims.
+
+Our contributions are:
+\begin{itemize}[leftmargin=*,itemsep=0pt,topsep=0pt]
+    \item We propose a four-stage LLM pipeline for overclaim detection that grounds assessments in a paper's own evidence, achieving F1\,=\,0.90 on \scifact and correct severity ranking across five test papers.
+    \item We introduce empirical challenge generation as a novel complement to overclaim detection, producing specific, feasible, and relevant tests (4.13/5 overall quality) that go beyond detection to actionable verification.
+    \item We demonstrate that evidence retrieval is critical for calibration: the pipeline reduces false positives by 66\% compared to zero-shot scoring on well-supported papers (0.12 vs.\ 0.35).
+\end{itemize}

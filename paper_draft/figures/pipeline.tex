@@ -1,0 +1,23 @@
+\begin{figure}[t]
+    \centering
+    \small
+    \setlength{\tabcolsep}{3pt}
+    \begin{tabular}{ccccccc}
+        \fbox{\parbox{2.0cm}{\centering\vspace{2pt}\textbf{Paper}\\{\scriptsize Abstract, Intro,\\Methods, Results}\vspace{2pt}}}
+        & $\rightarrow$ &
+        \fbox{\parbox{2.0cm}{\centering\vspace{2pt}\textbf{Stage 1}\\{\scriptsize Claim\\Extraction}\vspace{2pt}}}
+        & $\rightarrow$ &
+        \fbox{\parbox{2.0cm}{\centering\vspace{2pt}\textbf{Stage 2}\\{\scriptsize Evidence\\Retrieval}\vspace{2pt}}}
+        & $\rightarrow$ &
+        \fbox{\parbox{2.0cm}{\centering\vspace{2pt}\textbf{Stage 3}\\{\scriptsize Overclaim\\Scoring}\vspace{2pt}}}
+    \end{tabular}
+
+    \vspace{4pt}
+    $\downarrow$ {\scriptsize ($s_i \geq 0.4$)}
+    \vspace{4pt}
+
+    \fbox{\parbox{3.0cm}{\centering\vspace{2pt}\textbf{Stage 4}\\{\scriptsize Empirical Challenge\\Generation}\vspace{2pt}}}
+
+    \caption{Overview of the four-stage overclaim detection pipeline. Given a paper, we extract claims with strength ratings (Stage~1), retrieve supporting evidence from the paper's own methods and results (Stage~2), score the claim--evidence gap (Stage~3), and generate concrete empirical challenges for identified overclaims (Stage~4, triggered when $s_i \geq 0.4$).}
+    \label{fig:pipeline}
+\end{figure}

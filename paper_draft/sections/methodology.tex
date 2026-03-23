@@ -1,0 +1,50 @@
+\section{Methodology}
+\label{sec:method}
+
+We describe our four-stage pipeline for overclaim detection and empirical challenge generation, illustrated in \figref{fig:pipeline}.
+
+\subsection{Problem Formulation}
+\label{sec:problem}
+
+Given a paper $P$ consisting of text sections (abstract, introduction, methods, results, discussion), our goal is to produce a set of overclaim assessments $\{(c_i, e_i, s_i, \gC_i)\}$, where $c_i$ is an extracted claim, $e_i$ is the retrieved evidence, $s_i \in [0, 1]$ is the overclaim score (0 = fully supported, 1 = no support), and $\gC_i$ is a set of generated empirical challenges for claims with $s_i \geq \tau$ (threshold $\tau = 0.4$).
+
+\subsection{Stage 1: Claim Extraction}
+\label{sec:claim_extraction}
+
+We extract key claims from the paper's abstract and introduction using \gptfour with a structured prompt.
+For each claim $c_i$, the model assigns a strength rating from \{HEDGED, MODERATE, STRONG, EXTREME\} and a type from \{result, generalizability, causal, novelty, implication\}.
+The strength rating captures the language of the claim (\eg ``may improve'' vs.\ ``universally outperforms''), while the type categorizes the nature of the assertion.
+
+\subsection{Stage 2: Evidence Retrieval}
+\label{sec:evidence_retrieval}
+
+For each extracted claim $c_i$, we retrieve supporting evidence from the paper's methods, results, and discussion sections.
+The model identifies the most relevant passages and rates the support level on a five-point scale: \{STRONG\_SUPPORT, MODERATE\_SUPPORT, WEAK\_SUPPORT, NO\_EVIDENCE, CONTRADICTS\}.
+This stage is critical because it grounds every subsequent assessment in the paper's own content, avoiding the hallucinated critiques identified as a key failure mode by \citet{claimcheck2025}.
+
+\subsection{Stage 3: Overclaim Scoring}
+\label{sec:scoring}
+
+We score the gap between claim strength and evidence support for each claim--evidence pair $(c_i, e_i)$.
+The model produces a continuous score $s_i \in [0, 1]$, a severity rating from \{minor, moderate, major, critical\}, and a list of specific issues explaining the evidence gap.
+We threshold at $\tau = 0.4$ to identify overclaims, following the approach of \citet{james2026rigourate}.
+
+\subsection{Stage 4: Empirical Challenge Generation}
+\label{sec:challenges}
+
+For each identified overclaim ($s_i \geq 0.4$), we generate 2--4 concrete empirical challenges---specific experiments or analyses that could expose the gap between claim and evidence.
+Each challenge includes a description, the specific overclaim it targets, required resources, expected outcomes if the overclaim is valid, and expected outcomes if it is not.
+
+\subsection{Implementation Details}
+\label{sec:implementation}
+
+We use \gptfour via the OpenAI API with temperature 0.0 for deterministic outputs and a maximum of 4,096 tokens per call.
+Paper text is truncated to 12--15K characters to fit within context limits.
+All API responses are cached to ensure reproducibility.
+The full pipeline processes a single paper in approximately 3 minutes.
+
+\subsection{Baselines}
+\label{sec:baselines}
+
+We compare the pipeline against a \zeroshot baseline that uses a single prompt to identify overclaims without the multi-stage evidence retrieval process.
+The \zeroshot baseline receives the same paper text and produces overclaim scores directly, without explicit evidence grounding.

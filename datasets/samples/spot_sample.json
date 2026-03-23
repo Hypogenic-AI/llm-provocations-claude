@@ -1,0 +1,42 @@
+[
+  {
+    "title": "A missing theorem on dual spaces",
+    "paper_category": "Mathematics",
+    "error_category": "Equation / proof",
+    "error_location": "Lemma 3,4",
+    "error_severity": "retract",
+    "error_annotation": "The issue is that an error in Proposition 2.3 undermines the validity of Lemmas 3 and 4, and Theorem 4.1 depends on results from Proposition 2.3; therefore, Lemmas 3 and 4 are only valid if the conclusions of Proposition 2.3 hold for the map q used in Theorem 4.1."
+  },
+  {
+    "title": "A New Radio to Overcome Critical Link Budgets",
+    "paper_category": "Computer Science",
+    "error_category": "Equation / proof",
+    "error_location": "Unknown",
+    "error_severity": "retract",
+    "error_annotation": "The error is that the beamforming gain for N antennas is incorrectly calculated as N, when it should actually be N^2, since coherent beamforming results in the received power increasing by the square of the number of antennas."
+  },
+  {
+    "title": "On the triviality of the unramified Iwasawa modules of the maximal multiple $\\mathbb{Z}_p$-extensions",
+    "paper_category": "Mathematics",
+    "error_category": "Equation / proof",
+    "error_location": "Section 4.2.3",
+    "error_severity": "errata",
+    "error_annotation": "There is a mathematical error in Section 4.2.3, where either an equation is misstated, a step in a proof is incorrect, or an assumption is improperly applied, leading to an invalid or inaccurate result in the derivation."
+  },
+  {
+    "title": "A Simple, Nearly-Optimal Algorithm for Differentially Private All-Pairs Shortest Distances",
+    "paper_category": "Computer Science",
+    "error_category": "Equation / proof",
+    "error_location": "Sec 3, Sec4",
+    "error_severity": "retract",
+    "error_annotation": "The error is the incorrect assumption in Sections 3 and 4 that the topology of the shortest path trees is public, which may not be true; additionally, in Section 3, Lemma 2.4 is applied inappropriately under this false assumption."
+  },
+  {
+    "title": "Application of carboxymethylcellulose in combination with essential oils nano-emulsions edible coating for the preservation of kiwifruit",
+    "paper_category": "Biology",
+    "error_category": "Figure duplication",
+    "error_location": "Fig 3",
+    "error_severity": "errata",
+    "error_annotation": "The error is that some images of kiwi fruits in Fig 3 have been duplicated or manipulated (such as being mirror-flipped or stretched) across different groups or time points, making them appear unexpectedly similar when they should represent distinct samples."
+  }
+]

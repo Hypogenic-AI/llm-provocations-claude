@@ -1,0 +1,56 @@
+\section{Discussion}
+\label{sec:discussion}
+
+\para{Evidence grounding is essential.}
+Our central finding is that the evidence retrieval stage (\secref{sec:evidence_retrieval}) is critical for calibrated overclaim detection.
+Without it, the \zeroshot baseline assigns inflated scores even to well-supported papers (0.35 vs.\ 0.12).
+This aligns with the finding of \citet{claimcheck2025} that LLM critiques are poorly grounded in specific claims: our pipeline addresses this by explicitly retrieving and evaluating evidence before scoring.
+
+\para{Trade-offs in recall vs.\ precision.}
+The pipeline achieves perfect recall on \scifact at the cost of some false positives (precision\,=\,0.81).
+For a screening tool, this trade-off is reasonable---missed overclaims are costlier than false alarms, since flagged claims can be efficiently reviewed by human experts.
+A higher threshold $\tau$ would improve precision at the expense of recall.
+
+\para{Challenge generation as a novel modality.}
+Beyond detection, the pipeline generates concrete empirical challenges that score 4.13/5 on overall quality.
+This represents a new modality for scientific integrity assessment: rather than simply flagging a problem, the system suggests specific tests to resolve the question.
+The high relevance scores (4.53/5) suggest that the challenges target genuine evidence gaps rather than generic methodological concerns.
+
+\subsection{Limitations}
+\label{sec:limitations}
+
+We identify seven limitations of this work:
+
+\begin{enumerate}[leftmargin=*,itemsep=2pt,topsep=2pt]
+    \item \textbf{Synthetic test papers.} Our main evaluation uses synthetic papers designed with clear overclaim/well-supported distinctions. Real papers exist on a continuum, and the pipeline's performance on naturalistic overclaims remains to be validated.
+
+    \item \textbf{Self-evaluation bias.} Challenge quality is evaluated by the same model family (\gptfour) that generates the challenges. Human expert evaluation would provide more rigorous quality assessment.
+
+    \item \textbf{No human evaluation of overclaim detection.} We rely on designed ground truth rather than expert ratings of overclaim severity in real papers.
+
+    \item \textbf{Small sample size.} The pipeline-vs-baseline comparison uses only five papers ($n$\,=\,5), limiting statistical power (Wilcoxon $p$\,=\,0.0625).
+
+    \item \textbf{Domain gap.} \scifact is biomedical, while our target domain is machine learning. Cross-domain generalization is partially validated by the synthetic ML papers but not fully established.
+
+    \item \textbf{Text-only analysis.} The pipeline does not analyze figures, tables, or code, which are critical evidence in ML papers. Multimodal analysis could strengthen evidence retrieval~\cite{james2026rigourate}.
+
+    \item \textbf{Challenges not executed.} We generate empirical challenges but do not execute them to verify they actually expose overclaims.
+\end{enumerate}
+
+\subsection{Broader Implications}
+\label{sec:implications}
+
+\para{For peer review.}
+The pipeline could serve as a reviewer aid, providing a structured first pass that flags claims deserving closer scrutiny along with specific evidence gaps and suggested tests.
+This does not replace human review but could focus reviewer attention on the most critical issues.
+
+\para{For meta-research.}
+Automated overclaim detection at scale could identify systematic patterns of overclaiming across fields, venues, or time periods, complementing the dataset-level analysis of \citet{james2026rigourate}.
+
+\para{For the replication crisis.}
+Generating cheap, focused empirical challenges is a practical middle ground between trusting claims at face value and running expensive full replications~\cite{open2015estimating}.
+Even if challenges are not fully automated, they provide a structured starting point for targeted verification.
+
+\para{Potential for misuse.}
+We note that overclaim detection tools could be misused to unfairly target specific researchers or to generate superficially compelling but ungrounded criticisms.
+The evidence-grounding requirement of our pipeline mitigates this risk, but responsible deployment should include human oversight.
